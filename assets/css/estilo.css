@@ -437,6 +437,10 @@ img { max-width: 100%; height: auto; display: block; }
 .campo input:not([type="checkbox"]):not([type="radio"]):hover,
 .campo select:hover, .campo textarea:hover { border-color: var(--tinta-2); }
 .campo textarea { min-height: 118px; resize: vertical; }
+/* Dato que se ve pero se cambia en otra parte (el correo en la ficha). */
+.campo input[readonly] { background: transparent; color: var(--tinta-2); cursor: default; }
+.campo input[readonly]:hover { border-color: var(--borde); }
+#datos-cuenta .formulario + .formulario { margin-top: 1.75rem; }
 
 /* Ver la contraseña: el botón va dentro del campo, a la derecha, y el
    campo deja ese espacio libre para que el texto no quede debajo. */

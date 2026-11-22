@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirmar</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=Manrope:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="assets/css/estilo.css">
+</head>
+<body data-titulo="Confirmar">
+
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div id="cabecera"></div>
+
+<!-- A esta página llegan los enlaces de los correos de cuenta: recuperar
+     la contraseña (accion=clave) y confirmar un correo nuevo
+     (accion=correo). Las plantillas están en
+     equipouni-api/pb_migrations/1759800000_cuenta_editable.js.
+     no-referrer: el token viaja en la dirección y no debe salir hacia
+     las fuentes de Google ni a ningún otro sitio. -->
+
+<main id="contenido" class="bloque">
+  <div class="envoltura">
+    <div style="max-width:440px">
+      <h1 id="titulo">Confirmar</h1>
+      <p id="explicacion" class="angosto"></p>
+
+      <form class="formulario" id="form-confirmar" novalidate hidden>
+        <fieldset>
+          <legend class="oculto-visual" id="leyenda">Confirmar</legend>
+          <div class="campo">
+            <label for="confirmar-clave" id="etiqueta-clave">Contraseña</label>
+            <input type="password" id="confirmar-clave" name="clave" required>
+          </div>
+          <div class="campo" id="campo-repite" hidden>
+            <label for="confirmar-repite">Repite la contraseña nueva</label>
+            <input type="password" id="confirmar-repite" name="repite" autocomplete="new-password">
+          </div>
+        </fieldset>
+        <p class="acciones"><button class="boton boton--grande" type="submit" id="boton-confirmar">Confirmar</button></p>
+        <p id="mensaje-form" class="mensaje-form" role="status" aria-live="polite"></p>
+      </form>
+
+      <p id="listo" class="acciones" style="display:none">
+        <a class="boton boton--grande" href="entrar.html">Iniciar sesión</a>
+      </p>
+    </div>
+  </div>
+</main>
+
+<div id="pie"></div>
+
+<script src="config/marca.js"></script>
+<script src="config/territorio.js"></script>
+<script src="config/catalogo.js"></script>
+<script src="config/estados.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/modelo.js"></script>
+<script src="assets/js/nucleo.js"></script>
+<script src="assets/js/arranque.js"></script>
+<script>
+EU.arranque.simple(function () { EU.ui.montarEsqueleto(); });
+
+EU.alEstarListo(function () {
+  'use strict';
+  var accion = EU.util.parametro('accion');
+  var token = EU.util.parametro('token');
+  var titulo = document.getElementById('titulo');
+  var explicacion = document.getElementById('explicacion');
+  var form = document.getElementById('form-confirmar');
+  var aviso = document.getElementById('mensaje-form');
+  var clave = form.elements.clave;
+  var repite = form.elements.repite;
+  var boton = document.getElementById('boton-confirmar');
+
+  /* El token se saca de la barra de direcciones apenas se lee, para que
+     no quede en el historial ni se comparta por error al copiar el
+     enlace de la página. */
+  if (token && history.replaceState) {
+    history.replaceState(null, '', location.pathname + '?accion=' + encodeURIComponent(accion || ''));
+  }
+
+  function avisar(texto, error) {
+    aviso.className = 'mensaje-form' + (error ? ' mensaje-form--error' : '');
+    aviso.textContent = texto;
+  }
+
+  if (!token || (accion !== 'clave' && accion !== 'correo')) {
+    titulo.textContent = 'Este enlace no está completo';
+    explicacion.textContent = 'Ábrelo de nuevo desde el correo, tocando el botón. Si sigue ' +
+      'sin funcionar, pide uno nuevo desde el sitio.';
+    return;
+  }
+
+  if (accion === 'clave') {
+    titulo.textContent = 'Elige tu contraseña nueva';
+    explicacion.textContent = 'Mínimo 8 caracteres. Al guardarla se cierra la sesión en ' +
+      'todos tus dispositivos.';
+    document.getElementById('etiqueta-clave').textContent = 'Contraseña nueva';
+    clave.setAttribute('autocomplete', 'new-password');
+    clave.setAttribute('minlength', '8');
+    document.getElementById('campo-repite').hidden = false;
+    repite.required = true;
+    boton.textContent = 'Guardar contraseña';
+  } else {
+    titulo.textContent = 'Confirma tu nuevo correo';
+    explicacion.textContent = 'Para terminar el cambio, escribe la contraseña con que ' +
+      'entras a tu cuenta.';
+    document.getElementById('etiqueta-clave').textContent = 'Tu contraseña';
+    clave.setAttribute('autocomplete', 'current-password');
+    boton.textContent = 'Confirmar correo';
+  }
+  form.hidden = false;
+  clave.focus();
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var valor = clave.value;
+    if (!valor) { avisar('Escribe la contraseña.', true); clave.focus(); return; }
+    if (accion === 'clave') {
+      if (valor.length < 8) { avisar('La contraseña debe tener al menos 8 caracteres.', true); clave.focus(); return; }
+      if (valor !== repite.value) { avisar('Las dos contraseñas no coinciden.', true); repite.focus(); return; }
+    }
+
+    var textoBoton = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Guardando…';
+    var promesa = accion === 'clave'
+      ? EU.api.confirmarRecuperacion(token, valor)
+      : EU.api.confirmarCambioCorreo(token, valor);
+
+    promesa.then(function () {
+      form.hidden = true;
+      titulo.textContent = accion === 'clave' ? 'Tu contraseña cambió' : 'Tu correo cambió';
+      explicacion.textContent = accion === 'clave'
+        ? 'Ya puedes entrar con la contraseña nueva.'
+        : 'Desde ahora entras con el correo nuevo. Por seguridad se cerró la sesión en ' +
+          'todos tus dispositivos.';
+      document.getElementById('listo').style.display = '';
+    }).catch(function (err) {
+      boton.disabled = false;
+      boton.textContent = textoBoton;
+      avisar(err.message || 'No se pudo completar. Inténtalo otra vez.', true);
+    });
+  });
+});
+</script>
+</body>
+</html>

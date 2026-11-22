@@ -76,9 +76,27 @@ EU.api = (function () {
      frase en español; el original queda en la consola para poder depurar. */
   function mensajeDeError(cuerpo, estado) {
     if (cuerpo && cuerpo.message) {
+      /* Los campos de los formularios de cuenta (22-nov) se traducen por
+         nombre de campo: PocketBase los explica en inglés. */
+      var POR_CAMPO = {
+        oldPassword: 'La contraseña actual no es correcta.',
+        token: 'El enlace venció o ya se usó. Pide uno nuevo desde el sitio.',
+        newEmail: 'Ese correo no es válido o ya tiene una cuenta.'
+      };
       var detalle = cuerpo.data && Object.keys(cuerpo.data).length
         ? Object.keys(cuerpo.data).map(function (k) {
-            return cuerpo.data[k].message || k;
+            var c = cuerpo.data[k] || {};
+            if (POR_CAMPO[k]) return POR_CAMPO[k];
+            if (k === 'password' || k === 'passwordConfirm') {
+              if (/length|min/i.test((c.code || '') + ' ' + (c.message || ''))) {
+                return 'La contraseña debe tener al menos 8 caracteres.';
+              }
+              if (/match|equal/i.test((c.code || '') + ' ' + (c.message || ''))) {
+                return 'Las dos contraseñas no coinciden.';
+              }
+              return 'La contraseña no es correcta.';
+            }
+            return c.message || k;
           }).join(' ')
         : '';
 
@@ -172,6 +190,58 @@ EU.api = (function () {
       return pedir('/api/collections/users/request-password-reset', {
         method: 'POST', body: { email: correo }
       });
+    },
+
+    /* ---------- Datos de la cuenta (22-nov) ----------
+       El nombre y el teléfono se copian solos a la ficha desde el
+       servidor (pb_hooks/cuenta.pb.js). */
+
+    actualizarMiCuenta: function (datos) {
+      var u = EU.api.usuario();
+      if (!u) return Promise.reject(new Error('No hay sesión abierta.'));
+      return pedir('/api/collections/users/records/' + u.id, {
+        method: 'PATCH', body: { nombre: datos.nombre, telefono: datos.telefono }
+      }).then(function (r) {
+        guardarSesion({ token: sesion.token, usuario: r });
+        return r;
+      });
+    },
+
+    /* PocketBase invalida todas las sesiones al cambiar la contraseña,
+       incluida la actual: se vuelve a entrar con la nueva para que la
+       persona no quede afuera de golpe. */
+    cambiarClave: function (actual, nueva) {
+      var u = EU.api.usuario();
+      if (!u) return Promise.reject(new Error('No hay sesión abierta.'));
+      return pedir('/api/collections/users/records/' + u.id, {
+        method: 'PATCH',
+        body: { oldPassword: actual, password: nueva, passwordConfirm: nueva }
+      }).then(function () {
+        return EU.api.entrar(u.email, nueva).catch(function () {
+          guardarSesion(null);
+          throw new Error('Tu contraseña cambió, pero hay que volver a iniciar sesión con la nueva.');
+        });
+      });
+    },
+
+    /* El correo no cambia acá: llega un enlace al correo nuevo y el
+       cambio se aplica recién cuando la persona lo abre. */
+    pedirCambioCorreo: function (nuevo) {
+      return pedir('/api/collections/users/request-email-change', {
+        method: 'POST', body: { newEmail: nuevo }
+      });
+    },
+
+    confirmarCambioCorreo: function (token, clave) {
+      return pedir('/api/collections/users/confirm-email-change', {
+        method: 'POST', body: { token: token, password: clave }
+      }).then(function () { guardarSesion(null); });
+    },
+
+    confirmarRecuperacion: function (token, clave) {
+      return pedir('/api/collections/users/confirm-password-reset', {
+        method: 'POST', body: { token: token, password: clave, passwordConfirm: clave }
+      }).then(function () { guardarSesion(null); });
     },
 
     /* ---------- Registros ---------- */

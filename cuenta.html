@@ -27,6 +27,80 @@
       <ul class="lista-datos" id="pendientes"></ul>
     </section>
 
+    <section class="control-seccion" id="datos-cuenta" aria-labelledby="t-datos" style="margin-top:2.5rem">
+      <h2 id="t-datos" style="font-size:1.35rem">Datos de la cuenta</h2>
+      <p class="angosto">Tu nombre y tu teléfono son los mismos de tu ficha: si los cambias
+      acá, cambian allá, y al revés.</p>
+
+      <form class="formulario" id="form-datos" novalidate style="max-width:560px">
+        <fieldset>
+          <legend>Nombre y teléfono</legend>
+          <div class="campo campo--fila">
+            <div>
+              <label for="cuenta-nombre">Nombre completo
+                <span class="pista">Si tu ficha ya está validada, cambiarlo la vuelve a
+                revisión.</span>
+              </label>
+              <input type="text" id="cuenta-nombre" name="nombre" required autocomplete="name">
+            </div>
+            <div>
+              <label for="cuenta-telefono">Teléfono
+                <span class="pista">9 dígitos, con o sin +56.</span>
+              </label>
+              <input type="tel" id="cuenta-telefono" name="telefono" required
+                     autocomplete="tel" inputmode="tel">
+            </div>
+          </div>
+        </fieldset>
+        <p class="acciones"><button class="boton" type="submit">Guardar nombre y teléfono</button></p>
+        <p class="mensaje-form" role="status" aria-live="polite"></p>
+      </form>
+
+      <form class="formulario" id="form-correo" novalidate style="max-width:560px">
+        <fieldset>
+          <legend>Correo</legend>
+          <p class="angosto" style="margin-top:0">Entras con <strong id="correo-actual"></strong>.</p>
+          <div class="campo">
+            <label for="cuenta-correo">Correo nuevo
+              <span class="pista">Te llega un enlace a ese correo. Hasta que lo abras,
+              sigues entrando con el actual.</span>
+            </label>
+            <input type="email" id="cuenta-correo" name="correo" required
+                   autocomplete="email" inputmode="email">
+          </div>
+        </fieldset>
+        <p class="acciones"><button class="boton" type="submit">Cambiar correo</button></p>
+        <p class="mensaje-form" role="status" aria-live="polite"></p>
+      </form>
+
+      <form class="formulario" id="form-clave" novalidate style="max-width:560px">
+        <fieldset>
+          <legend>Contraseña</legend>
+          <div class="campo">
+            <label for="clave-actual">Contraseña actual</label>
+            <input type="password" id="clave-actual" name="actual" required
+                   autocomplete="current-password">
+          </div>
+          <div class="campo campo--fila">
+            <div>
+              <label for="clave-nueva">Contraseña nueva
+                <span class="pista">Mínimo 8 caracteres.</span>
+              </label>
+              <input type="password" id="clave-nueva" name="nueva" required minlength="8"
+                     autocomplete="new-password">
+            </div>
+            <div>
+              <label for="clave-repite">Repite la nueva</label>
+              <input type="password" id="clave-repite" name="repite" required minlength="8"
+                     autocomplete="new-password">
+            </div>
+          </div>
+        </fieldset>
+        <p class="acciones"><button class="boton" type="submit">Cambiar contraseña</button></p>
+        <p class="mensaje-form" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
     <section class="control-seccion" aria-labelledby="t-cerrar" style="margin-top:2.5rem">
       <h2 id="t-cerrar" style="font-size:1.35rem">Cerrar mi cuenta</h2>
       <p class="angosto">Se borran tu cuenta, tu ficha, tus fotos, tus documentos y tus
@@ -52,6 +126,7 @@
 <script src="assets/js/nucleo.js"></script>
 <script src="assets/js/arranque.js"></script>
 <script src="assets/js/cuenta.js"></script>
+<script src="assets/js/datos-cuenta.js"></script>
 <script>
 EU.arranque.cuenta(function () { EU.cuenta.montar(); });
 
