@@ -19,6 +19,25 @@ EU.alEstarListo(function () {
 
   /* Se abre si sale en el tablero o si se comparte por enlace (oculta). */
   var infoEstado = o && EU.estados.oportunidadInfo[o.estado];
+  /* ---------- Para Google (26-nov) ----------
+     Título, descripción, dirección canónica y datos de evento, armados
+     con la oportunidad. Se marca "noindex" lo que no debe aparecer en el
+     buscador: lo que no existe, lo que se reparte solo por enlace
+     (oculta) y todo mientras el sitio diga que sus datos son de ejemplo
+     (EU.marca.datosDeEjemplo, la misma bandera del aviso amarillo). */
+  function meta(nombre, valor, esPropiedad) {
+    var atributo = esPropiedad ? 'property' : 'name';
+    var m = document.querySelector('meta[' + atributo + '="' + nombre + '"]');
+    if (!m) {
+      m = document.createElement('meta');
+      m.setAttribute(atributo, nombre);
+      document.head.appendChild(m);
+    }
+    m.setAttribute('content', valor);
+  }
+  var indexable = !!(o && infoEstado && infoEstado.publica && !EU.marca.datosDeEjemplo);
+  if (!indexable) meta('robots', 'noindex');
+
   if (!o || !infoEstado || !(infoEstado.publica || infoEstado.porEnlace)) {
     contenedor.innerHTML =
       '<div class="sin-resultados"><h1>No encontramos esa oportunidad</h1>' +
@@ -28,6 +47,54 @@ EU.alEstarListo(function () {
   }
 
   EU.ui.titulo(o.nombre);
+  (function () {
+    var url = 'https://equipouni.cl/oportunidad.html?id=' + encodeURIComponent(o.id);
+    var lugarTexto = EU.territorio.nombreComuna(o.comuna);
+    var resumen = String(o.descripcion || '').replace(/\s+/g, ' ').trim();
+    if (resumen.length > 155) resumen = resumen.slice(0, 152).replace(/\s+\S*$/, '') + '…';
+    var descripcion = resumen ||
+      (EU.catalogo.nombreTipo(o.tipo) + ' en ' + lugarTexto + '. Revisa fechas, cupos y cómo postular.');
+    meta('description', descripcion);
+    meta('og:title', o.nombre + ' | ' + EU.marca.nombre, true);
+    meta('og:description', descripcion, true);
+    meta('og:url', url, true);
+    meta('og:type', 'website', true);
+    var imagen = EU.util.urlImagen(o, '1200x0');
+    if (imagen) meta('og:image', /^https?:/.test(imagen) ? imagen : 'https://equipouni.cl/' + imagen.replace(/^\//, ''), true);
+    var canon = document.querySelector('link[rel="canonical"]');
+    if (!canon) { canon = document.createElement('link'); canon.rel = 'canonical'; document.head.appendChild(canon); }
+    canon.href = url;
+
+    if (!indexable) return;
+    var evento = {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: o.nombre,
+      description: resumen,
+      startDate: o.fechaInicio,
+      endDate: o.fechaTermino || o.fechaInicio,
+      eventStatus: o.estado === 'cancelada'
+        ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: {
+        '@type': 'Place',
+        name: o.lugar || o.direccion || lugarTexto,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: o.direccion || '',
+          addressLocality: lugarTexto,
+          addressCountry: 'CL'
+        }
+      },
+      organizer: { '@type': 'Organization', name: o.organizacion || EU.marca.nombre },
+      url: url
+    };
+    if (imagen) evento.image = [/^https?:/.test(imagen) ? imagen : 'https://equipouni.cl/' + imagen.replace(/^\//, '')];
+    var s = document.createElement('script');
+    s.type = 'application/ld+json';
+    s.textContent = JSON.stringify(evento);
+    document.head.appendChild(s);
+  })();
 
   var abierta = EU.estados.recibePostulaciones(o);
   var e = EU.ui.etiquetaEstado(o);
@@ -38,6 +105,16 @@ EU.alEstarListo(function () {
     return '<ul class="lista-simple">' + items.map(function (x) {
       return '<li>' + esc(x) + '</li>';
     }).join('') + '</ul>';
+  }
+
+  /* La descripción respeta cómo la escribió el equipo (pedido del
+     24-nov): una línea en blanco separa párrafos y un salto simple queda
+     como salto de línea. Antes todo salía en un solo bloque corrido. */
+  function parrafos(texto) {
+    var bloques = String(texto || '').replace(/\r/g, '').split(/\n\s*\n/);
+    return bloques.map(function (b) { return b.trim(); }).filter(Boolean).map(function (b) {
+      return '<p>' + esc(b).split('\n').join('<br>') + '</p>';
+    }).join('');
   }
 
   var rubros = (o.rubrosBuscados || []).map(function (r) { return EU.catalogo.nombre(r); });
@@ -103,7 +180,7 @@ EU.alEstarListo(function () {
           esc(o.imagenAlt) + '" width="1400" height="600" decoding="async">' +
 
         '<section class="seccion-detalle"><h2>De qué se trata</h2>' +
-          '<p>' + esc(o.descripcion) + '</p></section>' +
+          parrafos(o.descripcion) + '</section>' +
 
         seccionPerfil +
 

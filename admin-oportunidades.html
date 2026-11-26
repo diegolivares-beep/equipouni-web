@@ -33,10 +33,29 @@
         <tbody id="filas"></tbody>
       </table>
     </div>
+
+    <!-- Las suspendidas y las que ya terminaron se apartan aquí para que no
+         estorben (pedido del cliente, 24-nov). Las que no tienen
+         postulaciones se pueden borrar; las que tienen se quedan, porque
+         guardan el historial de quién postuló, quedó y pagó. -->
+    <details id="bloque-terminadas" style="margin-top:2rem" hidden>
+      <summary style="cursor:pointer;font-weight:600">Terminadas y suspendidas
+        (<span id="cuenta-terminadas">0</span>)</summary>
+      <div class="tabla-envoltura" style="margin-top:1rem">
+        <table class="tabla">
+          <thead><tr>
+            <th>Oportunidad</th><th>Estado interno</th><th>Cierre</th>
+            <th class="num">Cupos</th><th class="num">Postulaciones</th><th></th>
+          </tr></thead>
+          <tbody id="filas-terminadas"></tbody>
+        </table>
+      </div>
+    </details>
     <p class="pista" style="margin-top:1rem">Publicada sale en el tablero. Oculta no sale en
     el tablero, pero quien tenga el enlace la abre y puede postular. Borrador y programada no
     las ve nadie más que el equipo. Suspendida se ve, pero ya no recibe postulaciones. Cuando
-    pasa la fecha de cierre, cualquiera deja de recibir postulaciones sola.</p>
+    pasa la fecha de cierre, cualquiera deja de recibir postulaciones sola. Solo se puede
+    borrar una oportunidad que no tiene postulaciones.</p>
   </div>
 </main>
 
@@ -66,17 +85,21 @@ EU.alEstarListo(function () {
   }
 
   /* El panel ve TODAS las oportunidades, también borradores y canceladas.
-     Orden: primero las que reciben postulaciones, luego por cierre. */
-  var todas = EU.datos.oportunidades.slice().sort(function (a, b) {
-    var ra = EU.estados.recibePostulaciones(a) ? 0 : 1;
-    var rb = EU.estados.recibePostulaciones(b) ? 0 : 1;
-    if (ra !== rb) return ra - rb;
-    return String(a.cierrePostulacion).localeCompare(String(b.cierrePostulacion));
-  });
+     Orden: primero las que reciben postulaciones, luego por cierre.
+     Las suspendidas y las que ya terminaron van aparte (24-nov). */
+  function hoy() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function terminada(o) {
+    if (o.estado === 'cancelada') return true;
+    var fin = o.fechaTermino || o.fechaInicio;
+    return !!fin && String(fin) < hoy();
+  }
 
-  document.getElementById('filas').innerHTML = todas.map(function (o) {
+  function fila(o) {
     var posts = EU.datos.postulacionesA(o.id);
-    var info = EU.estados.oportunidadInfo[o.estado];
+    var info = EU.estados.oportunidadInfo[o.estado] || { etiqueta: o.estado };
     return '<tr>' +
       '<td><strong>' + esc(o.nombre) + '</strong>' +
         '<small>' + esc(o.organizacion) + ' · ' +
@@ -89,9 +112,62 @@ EU.alEstarListo(function () {
       '<td class="num">' + posts.length + '</td>' +
       '<td><a href="admin-postulantes.html?id=' + encodeURIComponent(o.id) + '">Postulantes</a><br>' +
         '<a href="admin-oportunidad.html?id=' + encodeURIComponent(o.id) + '">Editar</a><br>' +
-        '<button type="button" class="enlace-boton" data-enlace="' + esc(o.id) + '">Copiar enlace</button></td>' +
+        '<button type="button" class="enlace-boton" data-enlace="' + esc(o.id) + '">Copiar enlace</button>' +
+        (posts.length ? '' : '<br><button type="button" class="enlace-boton" data-borrar="' +
+          esc(o.id) + '">Borrar</button>') +
+      '</td>' +
     '</tr>';
-  }).join('');
+  }
+
+  function pintar() {
+    var todas = EU.datos.oportunidades.slice().sort(function (a, b) {
+      var ra = EU.estados.recibePostulaciones(a) ? 0 : 1;
+      var rb = EU.estados.recibePostulaciones(b) ? 0 : 1;
+      if (ra !== rb) return ra - rb;
+      return String(a.cierrePostulacion).localeCompare(String(b.cierrePostulacion));
+    });
+    var activas = todas.filter(function (o) { return !terminada(o); });
+    var cerradas = todas.filter(terminada);
+    document.getElementById('filas').innerHTML = activas.length
+      ? activas.map(fila).join('')
+      : '<tr><td colspan="6">No hay oportunidades activas.</td></tr>';
+    document.getElementById('filas-terminadas').innerHTML = cerradas.map(fila).join('');
+    document.getElementById('cuenta-terminadas').textContent = cerradas.length;
+    document.getElementById('bloque-terminadas').hidden = !cerradas.length;
+  }
+  pintar();
+
+  /* BORRAR. Se pide escribir BORRAR, como al cerrar una cuenta: no se
+     puede deshacer y se lleva también la foto. El servidor vuelve a
+     revisar que no tenga postulaciones (pb_hooks/sitio.pb.js). */
+  document.querySelector('main').addEventListener('click', function (e) {
+    var b = e.target;
+    if (!b.hasAttribute || !b.hasAttribute('data-borrar')) return;
+    var id = b.getAttribute('data-borrar');
+    var o = EU.repo.oportunidades.obtener(id);
+    var aviso = document.getElementById('aviso-guardada');
+    var escrito = prompt('Vas a borrar "' + (o ? o.nombre : id) + '". No se puede deshacer.\n\n' +
+      'Si estás seguro, escribe BORRAR en mayúsculas.');
+    if (escrito === null) return;
+    if (escrito.trim() !== 'BORRAR') {
+      aviso.className = 'mensaje-form';
+      aviso.textContent = 'No se borró nada.';
+      return;
+    }
+    b.disabled = true;
+    b.textContent = 'Borrando…';
+    EU.api.borrar('oportunidades', id).then(function () {
+      EU.datos.oportunidades = EU.datos.oportunidades.filter(function (x) { return x.id !== id; });
+      pintar();
+      aviso.className = 'mensaje-form';
+      aviso.textContent = 'Listo, la oportunidad quedó borrada.';
+    }).catch(function (err) {
+      b.disabled = false;
+      b.textContent = 'Borrar';
+      aviso.className = 'mensaje-form mensaje-form--error';
+      aviso.textContent = err.message || 'No se pudo borrar.';
+    });
+  });
 
   /* COPIAR ENLACE: existe sobre todo por las ocultas.
      "Oculta" significa que no se lista en el tablero, no que esté
@@ -99,7 +175,7 @@ EU.alEstarListo(function () {
      postular. El cliente la usa así a propósito, para repartirla por
      WhatsApp a quien él quiera. Hasta ahora no había forma de obtener ese
      enlace desde el panel y había que armarlo a mano. */
-  document.getElementById('filas').addEventListener('click', function (e) {
+  document.querySelector('main').addEventListener('click', function (e) {
     var b = e.target;
     if (!b.hasAttribute || !b.hasAttribute('data-enlace')) return;
     var url = location.origin + location.pathname.replace(/[^/]*$/, '') +

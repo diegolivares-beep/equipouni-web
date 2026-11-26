@@ -374,6 +374,8 @@ img { max-width: 100%; height: auto; display: block; }
 
 .seccion-detalle { margin-bottom: 2rem; }
 .seccion-detalle h2 { font-size: 1.35rem; border-bottom: 1px solid var(--borde); padding-bottom: .5rem; margin-bottom: .9rem; }
+/* Un enlace largo pegado en la descripción no debe desbordar la página. */
+.seccion-detalle p { overflow-wrap: anywhere; }
 
 .lista-simple { margin: 0 0 1rem; padding-left: 1.2rem; }
 .lista-simple li { margin-bottom: .35rem; }
